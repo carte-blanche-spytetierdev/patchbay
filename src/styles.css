@@ -24,13 +24,15 @@ button:disabled { opacity: 0.4; cursor: default; }
 .node.selected { stroke: var(--red); }
 .label { fill: var(--text); font-size: 14px; pointer-events: none; user-select: none; }
 .step { fill: var(--muted); font-size: 11px; pointer-events: none; }
-.port { stroke: var(--bg); stroke-width: 2; cursor: crosshair; }
+.port { stroke: var(--bg); stroke-width: 2; pointer-events: none; }
+.port-hit { fill: transparent; cursor: crosshair; }
 .port.out { fill: var(--red); }
 .port.in { fill: var(--text); }
 .port.armed { filter: drop-shadow(0 0 6px var(--red)); }
-.wire { fill: none; stroke: var(--red); stroke-width: 2.5; cursor: pointer; }
-.wire:hover { stroke-width: 4; }
-.wire.ghost { stroke-dasharray: 6 6; pointer-events: none; opacity: 0.7; }
+.wire { fill: none; stroke: var(--red); stroke-width: 2.5; pointer-events: none; }
+.wire-hit { fill: none; stroke: transparent; stroke-width: 18; cursor: pointer; }
+.wire-group:hover .wire { stroke-width: 4; }
+.wire.ghost { stroke-dasharray: 6 6; opacity: 0.7; }
 .message { margin: 0; flex: 1 1 240px; }
 .hint { margin: 0; color: var(--muted); font-size: 13px; flex-basis: 100%; }
 .rename { display: flex; gap: 8px; align-items: center; color: var(--muted); }

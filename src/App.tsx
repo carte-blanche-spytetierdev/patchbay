@@ -44,6 +44,19 @@ function wirePath(a: { x: number; y: number }, b: { x: number; y: number }) {
   return `M ${a.x} ${a.y} C ${a.x + dx} ${a.y}, ${b.x - dx} ${b.y}, ${b.x} ${b.y}`;
 }
 
+// Frame the board around whatever nodes exist, so it fits a phone as well as a monitor.
+function fitView(g: Graph) {
+  if (!g.nodes.length) return "0 0 720 420";
+  const pad = 48;
+  let minX = Math.min(...g.nodes.map((n) => n.x)) - pad;
+  let minY = Math.min(...g.nodes.map((n) => n.y)) - pad;
+  let w = Math.max(...g.nodes.map((n) => n.x + W)) + pad - minX;
+  let h = Math.max(...g.nodes.map((n) => n.y + H)) + pad - minY;
+  if (w < 720) (minX -= (720 - w) / 2), (w = 720);
+  if (h < 420) (minY -= (420 - h) / 2), (h = 420);
+  return `${minX} ${minY} ${w} ${h}`;
+}
+
 export function App() {
   const [hist, setHist] = useState<History>(() => startHistory(seeded));
   const [selected, setSelected] = useState<NodeId | null>(null);
@@ -53,16 +66,24 @@ export function App() {
   const svgRef = useRef<SVGSVGElement>(null);
   const drag = useRef<{ id: NodeId; dx: number; dy: number; moved: boolean } | null>(null);
   const counter = useRef(4);
+  const [dragging, setDragging] = useState(false);
+  const [view, setView] = useState(() => fitView(seeded));
 
   const g = hist.present;
   const byId = new Map(g.nodes.map((n) => [n.id, n]));
   const order = topoOrder(g);
 
+  // Refit when the graph changes, but never mid-drag or the board would slide out from under the pointer.
+  useEffect(() => {
+    if (!dragging) setView(fitView(g));
+  }, [g, dragging]);
+
   const run = useCallback((a: Action, merge = false) => setHist((h) => commit(h, a, { merge })), []);
 
   const toSvg = (e: { clientX: number; clientY: number }) => {
-    const r = svgRef.current!.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
+    const svg = svgRef.current!;
+    const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM()!.inverse());
+    return { x: pt.x, y: pt.y };
   };
 
   // Keyboard: undo, redo, delete, escape.
@@ -131,6 +152,8 @@ export function App() {
       <svg
         ref={svgRef}
         className="board"
+        viewBox={view}
+        preserveAspectRatio="xMidYMid meet"
         role="application"
         aria-label="Node graph"
         onPointerMove={(e) => {
@@ -141,7 +164,10 @@ export function App() {
           run({ type: "move", id: d.id, x: p.x - d.dx, y: p.y - d.dy }, d.moved);
           d.moved = true;
         }}
-        onPointerUp={() => (drag.current = null)}
+        onPointerUp={() => {
+          drag.current = null;
+          setDragging(false);
+        }}
         onPointerDown={(e) => {
           if (e.target === svgRef.current) {
             setSelected(null);
@@ -152,18 +178,21 @@ export function App() {
         {g.edges.map((e) => {
           const a = byId.get(e.from)!;
           const b = byId.get(e.to)!;
+          const d = wirePath(outPort(a), inPort(b));
           return (
-            <path
+            <g
               key={`${e.from}-${e.to}`}
-              className="wire"
-              d={wirePath(outPort(a), inPort(b))}
+              className="wire-group"
               onClick={() => {
                 run({ type: "disconnect", from: e.from, to: e.to });
                 setMessage("Wire removed.");
               }}
             >
-              <title>Click to remove this wire</title>
-            </path>
+              <title>Remove this wire</title>
+              {/* fat invisible twin so a thumb can actually hit a 2px line */}
+              <path className="wire-hit" d={d} />
+              <path className="wire" d={d} />
+            </g>
           );
         })}
 
@@ -182,6 +211,7 @@ export function App() {
                 e.currentTarget.setPointerCapture(e.pointerId);
                 const p = toSvg(e);
                 drag.current = { id: n.id, dx: p.x - n.x, dy: p.y - n.y, moved: false };
+                setDragging(true);
                 setSelected(n.id);
               }}
             />
@@ -191,21 +221,23 @@ export function App() {
             <text className="step" x={W - 8} y={14} textAnchor="end">
               {order.indexOf(n.id) + 1}
             </text>
+            <circle className={`port in ${pending ? "armed" : ""}`} cx={0} cy={H / 2} r={8} />
             <circle
-              className={`port in ${pending ? "armed" : ""}`}
+              className="port-hit"
               cx={0}
               cy={H / 2}
-              r={8}
+              r={20}
               onPointerDown={(e) => {
                 e.stopPropagation();
                 pickInput(n.id);
               }}
             />
+            <circle className={`port out ${pending === n.id ? "armed" : ""}`} cx={W} cy={H / 2} r={8} />
             <circle
-              className={`port out ${pending === n.id ? "armed" : ""}`}
+              className="port-hit"
               cx={W}
               cy={H / 2}
-              r={8}
+              r={20}
               onPointerDown={(e) => {
                 e.stopPropagation();
                 pickOutput(n.id);
@@ -238,7 +270,7 @@ export function App() {
             </button>
           </label>
         )}
-        <p className="hint">Numbers show run order. Click a wire to remove it. Ctrl or Cmd + Z undoes.</p>
+        <p className="hint">Numbers show run order. Tap a wire to remove it. Ctrl or Cmd + Z undoes.</p>
       </footer>
     </div>
   );
