@@ -1,37 +1,15 @@
 # Patchbay
 
-A small node-graph editor in React and TypeScript. Drag boxes around, wire them together, and it refuses anything that would make a loop.
+Drag boxes, wire them together, and it won't let you build a loop. That's the whole app.
 
-Built to show how I like UI work split: the rules live in plain TypeScript with tests, and the React layer just draws them and handles the pointer.
+I made it to show how I split UI work. Every rule lives in `src/graph.ts` as plain TypeScript: what can connect to what, what happens to the wires when a node goes, what counts as one undo step. `src/graph.test.ts` pins those down. `src/App.tsx` only draws the result and handles the pointer, so the rules get checked without a browser in the loop.
 
-## What it does
+A few things that took more than one pass:
 
-- Drag nodes on an SVG board (mouse, pen or touch)
-- Tap a red dot, then a white dot, to wire two nodes
-- Refuses wiring a node to itself, wiring the same pair twice, or closing a loop, and says why in plain words
-- Numbers each node in run order (topological sort), live as you rewire
-- Undo and redo, with a whole drag counted as one step
-- Click a wire to remove it, rename or delete the selected node
+- A drag fires dozens of move events. Undo should take back the whole drag, not the last pixel, so moves during a drag merge into one history step.
+- The board frames itself around the nodes so it fits a phone or a wide monitor, but it holds still while you drag. Otherwise the view slides out from under your finger.
+- Wires are 2px wide. Thumbs aren't. Every wire and port has an invisible fat hit area.
 
-## Run it
+`npm install`, then `npm run dev`. `npm test` runs the rule checks.
 
-```
-npm install
-npm run dev
-```
-
-## Check it
-
-```
-npm test          # graph rules and history, 12 tests
-npm run typecheck
-npm run build
-```
-
-## Layout
-
-- `src/graph.ts` is the whole model: nodes, wires, the connect rules, topological order, and undo history. No React in it.
-- `src/graph.test.ts` pins every rule down: what gets refused, what cascades on delete, and how drags collapse into one undo step.
-- `src/App.tsx` is the board: SVG rendering, pointer capture for dragging, the two-tap wiring flow, keyboard shortcuts.
-
-MIT licensed.
+MIT.
