@@ -1,5 +1,7 @@
 # Patchbay
 
+[![CI](https://github.com/carte-blanche-spytetierdev/patchbay/actions/workflows/ci.yml/badge.svg)](https://github.com/carte-blanche-spytetierdev/patchbay/actions/workflows/ci.yml)
+
 Drag boxes, wire them together, and it won't let you build a loop. That's the whole app.
 
 I made it to show how I split UI work. Every rule lives in `src/graph.ts` as plain TypeScript: what can connect to what, what happens to the wires when a node goes, what counts as one undo step. `src/graph.test.ts` pins those down. `src/App.tsx` only draws the result and handles the pointer, so the rules get checked without a browser in the loop.
